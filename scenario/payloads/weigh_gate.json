@@ -1,0 +1,10 @@
+{
+  "yard": "grass-yard",
+  "delivery": "gate-tickets",
+  "rows": [
+    {"ticket": "g10", "kind": "inbound", "scale": "gate", "bed": "S10", "run": "r10",
+     "minute": 16, "edition": 1, "gross_kg": 113, "tare_kg": 13},
+    {"ticket": "g12", "kind": "inbound", "scale": "gate", "bed": "S12", "run": "r12",
+     "minute": 16, "edition": 1, "gross_kg": 133, "tare_kg": 13}
+  ]
+}

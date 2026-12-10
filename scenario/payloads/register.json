@@ -1,0 +1,17 @@
+{
+  "yard": "grass-yard",
+  "beds": [
+    {"bed": "S10", "run": "r10", "window": [15, 25], "hopper_scale": "hopper"},
+    {"bed": "S12", "run": "r12", "window": [15, 25], "hopper_scale": "hopper"}
+  ],
+  "scales": [
+    {"scale": "gate", "kind": "inbound", "calibrated": [10, 30]},
+    {"scale": "hopper", "kind": "screen", "calibrated": [10, 30]},
+    {"scale": "collector", "kind": "recovery", "calibrated": [10, 30]},
+    {"scale": "stock", "kind": "reserve", "calibrated": [10, 30]}
+  ],
+  "work_orders": [
+    {"work": "court-east", "site": "court-east", "kg": 100, "fine_max_pct": 20, "extra_coarse_max_kg": 20},
+    {"work": "court-east-2", "site": "court-east", "kg": 100, "fine_max_pct": 20, "extra_coarse_max_kg": 20}
+  ]
+}

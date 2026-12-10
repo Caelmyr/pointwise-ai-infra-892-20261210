@@ -1,6 +1,6 @@
 import json
 
-from ..reconciliation.service import closed_profile, inspect
+from ..reconciliation.service import closed_profile, inspect, raw_composition, recovery_settlement
 from ..weigh.contracts import compact, fingerprint
 from ..yard.service import bed_of, work_of
 from ..yard_book.service import records
@@ -12,18 +12,59 @@ def lookup(db, yard, name):
     return json.loads(item['record']) if item else None
 
 
-def check(db, yard, bed_id, work_id):
+def balance_for(db, yard, bed_id):
     bed = bed_of(yard,bed_id)
+    return bed, inspect(yard,bed,records(db,yard.name,'weight'),records(db,yard.name,'screen'))
+
+
+def recipe_violation(work, total_kg, fine_kg):
+    return total_kg != work.mass or 100*fine_kg > work.fine_pct*work.mass
+
+
+def check(db, yard, bed_id, work_id, divert=False):
+    bed, balance = balance_for(db,yard,bed_id)
     work = work_of(yard,work_id)
-    balance = inspect(yard,bed,records(db,yard.name,'weight'),records(db,yard.name,'screen'))
-    stock = closed_profile(balance)
-    if stock['state'] != 'closed':
-        return {'status':'bed_unavailable','reason':stock['state'],'bed':bed.name,'work':work.name}
-    fine = next(item['kg'] for item in stock['components'] if item['grade']=='fine')
-    if stock['total_kg'] != work.mass or 100*fine > work.fine_pct*work.mass:
-        return {'status':'outside_recipe','bed':bed.name,'work':work.name,'available_kg':stock['total_kg'],
-                'requested_kg':work.mass,'fine_kg':fine,'fine_limit_pct':work.fine_pct}
-    return {'status':'ready','stock':stock,'bed':bed.name,'work':work.export()}
+    if not divert:
+        stock = closed_profile(balance)
+        if stock['state'] != 'closed':
+            return {'status':'bed_unavailable','reason':stock['state'],'bed':bed.name,'work':work.name}
+        fine = next(item['kg'] for item in stock['components'] if item['grade']=='fine')
+        if recipe_violation(work,stock['total_kg'],fine):
+            return {'status':'outside_recipe','bed':bed.name,'work':work.name,
+                    'available_kg':stock['total_kg'],'requested_kg':work.mass,
+                    'fine_kg':fine,'fine_limit_pct':work.fine_pct}
+        return {'status':'ready','stock':stock,'bed':bed.name,'work':work.export()}
+
+    settlement = recovery_settlement(balance)
+    if not settlement['settled']:
+        return {'status':'bed_unavailable','reason':'unsettled_recovery','bed':bed.name,'work':work.name,
+                'settlement':settlement}
+    if balance.state == 'closed':
+        return {'status':'bed_unavailable','reason':'no_recovery_to_divert','bed':bed.name,'work':work.name}
+    if not balance.screen['complete']:
+        return {'status':'bed_unavailable','reason':'needs_screen','bed':bed.name,'work':work.name}
+    screen_parts = [{'grade':row['grade'],'kg':row['kg'],'origin':'screen',
+                     'evidence':row['evidence_digest']}
+                    for row in balance.screen['grades'] if row['status']=='screened']
+    stock = {'state':balance.state,'total_kg':sum(item['kg'] for item in screen_parts),'components':screen_parts,
+             'evidence':fingerprint({'weigh':balance.inbound.get('weight_digest'),'components':screen_parts})}
+    raw = raw_composition(balance)
+    fine = next(item['kg'] for item in screen_parts if item['grade']=='fine')
+    if recipe_violation(work,stock['total_kg'],fine):
+        return {'status':'outside_recipe','bed':bed.name,'work':work.name,
+                'available_kg':stock['total_kg'],'requested_kg':work.mass,
+                'fine_kg':fine,'fine_limit_pct':work.fine_pct,
+                'raw_composition':raw}
+    retained = {'total_kg':sum(item['kg'] for item in settlement['components']),'components':settlement['components']}
+    return {'status':'ready','stock':stock,'retained':retained,'raw_composition':raw,
+            'bed':bed.name,'work':work.export()}
+
+
+def record_movements(db, yard_name, bag_name, bed_id, components, destination):
+    for part in components:
+        db.execute('INSERT INTO stock_movements VALUES(?,?,?,?,?,?,?,?)',
+                   (yard_name,bag_name,bed_id,part['grade'],part['kg'],part['origin'],
+                    part.get('evidence'),destination))
 
 
 def seal(db, yard, raw):
@@ -37,13 +78,18 @@ def seal(db, yard, raw):
                         (yard.name,request.bed,request.work)).fetchone()
     if locked:
         return {'status':'packing_committed','bag':locked['bag']}
-    draft = check(db,yard,request.bed,request.work)
+    draft = check(db,yard,request.bed,request.work,request.divert_recovery)
     if draft['status']!='ready':
         return draft
+    retained = draft.get('retained',{'total_kg':0,'components':[]})
     content = {'yard':yard.name,'request':request.export(),'site':draft['work']['site'],
                'contents':draft['stock']['components'],'total_kg':draft['stock']['total_kg'],
-               'evidence':draft['stock']['evidence']}
+               'evidence':draft['stock']['evidence'],
+               'retained_in_yard':retained['components'],
+               'raw_composition':draft.get('raw_composition')}
     result = {'status':'sealed','seal':fingerprint(content)[:32],**content}
+    record_movements(db,yard.name,request.name,request.bed,draft['stock']['components'],'bag')
+    record_movements(db,yard.name,request.name,request.bed,retained['components'],'yard')
     db.execute('INSERT INTO bags VALUES(?,?,?,?,?,?)',
                (yard.name,request.name,request.bed,request.work,result['seal'],compact(result)))
     return result
@@ -91,6 +137,31 @@ def inventory(db, yard, bed_id):
                 'sealed_kg':commitment['total_kg']}
     stock = closed_profile(inspect(yard,bed,records(db,yard.name,'weight'),records(db,yard.name,'screen')))
     return {'state':stock['state'],'bed':bed_id,'free_kg':stock['total_kg'],'stock':stock['components']}
+
+
+def stock_summary(db, yard, bed_id):
+    """Physical account of a bed: what left in a bag and what is retained in the yard.
+
+    Every kilogram is tied to a grade, an origin (screen/recovery) and an evidence
+    digest. Only material actually placed in a bag counts as dispatched.
+    """
+    bed = bed_of(yard,bed_id)
+    rows = db.execute('''SELECT bag,grade,kg,origin,evidence,destination FROM stock_movements
+                         WHERE yard=? AND bed=? ORDER BY bag,destination,grade,origin''',
+                      (yard.name,bed_id)).fetchall()
+    bagged, retained = [], []
+    for row in rows:
+        item = {'bag':row['bag'],'grade':row['grade'],'kg':row['kg'],'origin':row['origin'],
+                'evidence':row['evidence']}
+        (bagged if row['destination']=='bag' else retained).append(item)
+    total_bagged = sum(item['kg'] for item in bagged)
+    total_retained = sum(item['kg'] for item in retained)
+    balance = inspect(yard,bed,records(db,yard.name,'weight'),records(db,yard.name,'screen'))
+    return {'bed':bed_id,'state':balance.state,
+            'inbound_kg':balance.inbound.get('kg'),'screened_kg':balance.screen['total_kg'],
+            'bagged':bagged,'retained_in_yard':retained,
+            'bagged_kg':total_bagged,'retained_kg':total_retained,
+            'accounted_kg':total_bagged+total_retained}
 
 
 def verify_receipt(db, yard, reference):

@@ -25,6 +25,17 @@ PYTHONPATH=src python3 -m grass_yard --db var/desk.sqlite3 serve
 Send the same operation JSON via `POST /api/<operation>`.
 See [contract](docs/SPEC.md) for input fields and [design](docs/DESIGN.md) for storage and responsibilities.
 
+## End-to-end court scenario
+
+`scenario/run_scenario.py` drives the real HTTP service and CLI through the full
+journey (intake weighbridge, screen hoppers, recovery and reserve tickets, two
+same-valued but differently-sourced screening exhibits, sealing, restart/replay
+and site receipts). Payload files live separately under `scenario/payloads/`.
+
+```bash
+python3 -I scenario/run_scenario.py
+```
+
 ## Container
 
 Run `docker compose up --build` if you need a container. The bind on loopback

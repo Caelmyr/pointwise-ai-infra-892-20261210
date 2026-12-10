@@ -36,6 +36,16 @@ CREATE TABLE IF NOT EXISTS sites (
     UNIQUE(yard,receipt),
     FOREIGN KEY(yard,bag) REFERENCES bags(yard,bag)
 );
+CREATE TABLE IF NOT EXISTS stock_movements (
+    yard TEXT NOT NULL REFERENCES yards(name),
+    bag TEXT NOT NULL,
+    bed TEXT NOT NULL,
+    grade TEXT NOT NULL,
+    kg INTEGER NOT NULL,
+    origin TEXT NOT NULL,
+    evidence TEXT,
+    destination TEXT NOT NULL
+);
 '''
 
 

@@ -1,0 +1,12 @@
+{
+  "yard": "grass-yard",
+  "delivery": "hoppers",
+  "rows": [
+    {"bed": "S10", "run": "r10", "grade": "fine", "scale": "hopper", "edition": 1, "minute": 20, "gross_kg": 15, "tare_kg": 5},
+    {"bed": "S10", "run": "r10", "grade": "mid", "scale": "hopper", "edition": 1, "minute": 20, "gross_kg": 35, "tare_kg": 5},
+    {"bed": "S10", "run": "r10", "grade": "coarse", "scale": "hopper", "edition": 1, "minute": 20, "gross_kg": 65, "tare_kg": 5},
+    {"bed": "S12", "run": "r12", "grade": "fine", "scale": "hopper", "edition": 1, "minute": 20, "gross_kg": 15, "tare_kg": 5},
+    {"bed": "S12", "run": "r12", "grade": "mid", "scale": "hopper", "edition": 1, "minute": 20, "gross_kg": 35, "tare_kg": 5},
+    {"bed": "S12", "run": "r12", "grade": "coarse", "scale": "hopper", "edition": 1, "minute": 20, "gross_kg": 65, "tare_kg": 5}
+  ]
+}

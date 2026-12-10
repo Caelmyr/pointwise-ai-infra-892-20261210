@@ -1,0 +1,934 @@
+
+==============================================================================
+PHASE A · 原始入口(HTTP)：S10 正常封袋接收，S12 诊断与对照证据
+==============================================================================
+[01] OK  POST /api/register
+[02] OK  POST /api/weigh
+[03] OK  POST /api/weigh
+[04] OK  POST /api/weigh
+[05] OK  POST /api/sample
+[06] OK  POST /api/sample
+[07] OK  POST /api/sample
+
+==============================================================================
+A.1 为什么两床筛表组成一样却不是同一种料
+==============================================================================
+[08] OK  POST /api/report
+
+--- S10 vs S12 对照（比例相同，绝对差不同） ---
+{
+  "increment_kg": 20,
+  "only_normalized_equal": true,
+  "report": {
+    "differences": [
+      {
+        "grade": "fine",
+        "left_kg": 10,
+        "right_kg": 10
+      },
+      {
+        "grade": "mid",
+        "left_kg": 30,
+        "right_kg": 30
+      },
+      {
+        "grade": "coarse",
+        "left_kg": 60,
+        "right_kg": 60
+      }
+    ],
+    "left_discrepancy_kg": 0,
+    "left_state": "closed",
+    "right_discrepancy_kg": 20,
+    "right_state": "unreconciled",
+    "same_screen_shares": true
+  },
+  "status": "comparable"
+}
+[09] OK  POST /api/report
+[10] OK  POST /api/report
+
+--- S10 台账（closed） ---
+{
+  "discrepancy_kg": 0,
+  "screen_share": {
+    "coarse": "3/5",
+    "fine": "1/10",
+    "mid": "3/10"
+  },
+  "state": "closed"
+}
+
+--- S12 台账（unreconciled，20kg 待解释） ---
+{
+  "discrepancy_kg": 20,
+  "screen_share": {
+    "coarse": "3/5",
+    "fine": "1/10",
+    "mid": "3/10"
+  },
+  "state": "unreconciled",
+  "weigh_return_summary": {
+    "eligible_by_grade": {
+      "coarse": 0,
+      "fine": 20,
+      "mid": 0
+    },
+    "eligible_total_kg": 20,
+    "excluded_by_status": {}
+  }
+}
+
+==============================================================================
+A.2 两份数值相同的筛程各自可溯源
+==============================================================================
+[11] OK  POST /api/evidence
+
+--- 每床证据覆盖（delivery 列表） ---
+{
+  "beds": [
+    {
+      "bed": "S10",
+      "deliveries": {
+        "screen": [
+          "hoppers"
+        ],
+        "weight": [
+          "gate-tickets"
+        ]
+      }
+    },
+    {
+      "bed": "S12",
+      "deliveries": {
+        "screen": [
+          "hoppers",
+          "s12-screen-neighbor",
+          "s12-screen-r12"
+        ],
+        "weight": [
+          "gate-tickets",
+          "recovery-voucher"
+        ]
+      }
+    }
+  ]
+}
+[12] OK  POST /api/evidence
+
+--- 两份对照：内容不同点（run 字段） ---
+{
+  "added": [
+    {
+      "bed": "S12",
+      "edition": 1,
+      "grade": "coarse",
+      "gross_kg": 65,
+      "minute": 20,
+      "run": "r10",
+      "scale": "hopper",
+      "tare_kg": 5
+    },
+    {
+      "bed": "S12",
+      "edition": 1,
+      "grade": "fine",
+      "gross_kg": 15,
+      "minute": 20,
+      "run": "r10",
+      "scale": "hopper",
+      "tare_kg": 5
+    },
+    {
+      "bed": "S12",
+      "edition": 1,
+      "grade": "mid",
+      "gross_kg": 35,
+      "minute": 20,
+      "run": "r10",
+      "scale": "hopper",
+      "tare_kg": 5
+    }
+  ],
+  "first": "s12-screen-r12",
+  "removed": [
+    {
+      "bed": "S12",
+      "edition": 1,
+      "grade": "coarse",
+      "gross_kg": 65,
+      "minute": 20,
+      "run": "r12",
+      "scale": "hopper",
+      "tare_kg": 5
+    },
+    {
+      "bed": "S12",
+      "edition": 1,
+      "grade": "fine",
+      "gross_kg": 15,
+      "minute": 20,
+      "run": "r12",
+      "scale": "hopper",
+      "tare_kg": 5
+    },
+    {
+      "bed": "S12",
+      "edition": 1,
+      "grade": "mid",
+      "gross_kg": 35,
+      "minute": 20,
+      "run": "r12",
+      "scale": "hopper",
+      "tare_kg": 5
+    }
+  ],
+  "same_content": false,
+  "second": "s12-screen-neighbor"
+}
+[13] OK  POST /api/evidence
+[14] OK  POST /api/evidence
+
+--- 确属 S12/r12 的筛程摘要 ---
+{
+  "delivery": "s12-screen-r12",
+  "runs": [
+    "r12"
+  ],
+  "sha256": "cb702e732e4c48980546aff5d99eff48beed12a6bd073fcc7868c145dd93f5d4"
+}
+
+--- 隔壁 r10 筛程摘要 ---
+{
+  "delivery": "s12-screen-neighbor",
+  "runs": [
+    "r10"
+  ],
+  "sha256": "4708784f9a089c39dcb504aab6728e4720ab46af8f4e81d9838c0ea03fd0ccb6"
+}
+[15] OK  POST /api/samples
+
+--- S12 实际采信的筛程（neighbor 被 wrong_run 排除） ---
+{
+  "editions": [
+    {
+      "edition": 1,
+      "evidence_count": 1,
+      "grade": "fine",
+      "weights": [
+        10
+      ]
+    },
+    {
+      "edition": 1,
+      "evidence_count": 1,
+      "grade": "mid",
+      "weights": [
+        30
+      ]
+    },
+    {
+      "edition": 1,
+      "evidence_count": 1,
+      "grade": "coarse",
+      "weights": [
+        60
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "bed": "S12",
+      "edition": 1,
+      "grade": "coarse",
+      "gross_kg": 65,
+      "minute": 20,
+      "run": "r10",
+      "scale": "hopper",
+      "status": "wrong_run",
+      "tare_kg": 5
+    },
+    {
+      "bed": "S12",
+      "edition": 1,
+      "grade": "fine",
+      "gross_kg": 15,
+      "minute": 20,
+      "run": "r10",
+      "scale": "hopper",
+      "status": "wrong_run",
+      "tare_kg": 5
+    },
+    {
+      "bed": "S12",
+      "edition": 1,
+      "grade": "mid",
+      "gross_kg": 35,
+      "minute": 20,
+      "run": "r10",
+      "scale": "hopper",
+      "status": "wrong_run",
+      "tare_kg": 5
+    }
+  ]
+}
+
+==============================================================================
+A.3 冲突/缺证不得把质量差自动算成某一粒级
+==============================================================================
+[16] OK  POST /api/report
+
+--- S12 真正原料组成（screen + recovery 分列） ---
+{
+  "accounted_kg": 120,
+  "components": [
+    {
+      "evidence": "280c584ba34c3c4ad0c6cd188acb2577cf1e501624fba1de0e6bbd459adc4442",
+      "grade": "fine",
+      "kg": 10,
+      "origin": "screen"
+    },
+    {
+      "evidence": "5470f1fb29dca16af9e42cee5db3863aa66c67e87274440af596ffea8098a654",
+      "grade": "mid",
+      "kg": 30,
+      "origin": "screen"
+    },
+    {
+      "evidence": "cee7d6d5782e1fb37321dc9fbee5147fb705771fa6f2723c132fb55dc5ca4677",
+      "grade": "coarse",
+      "kg": 60,
+      "origin": "screen"
+    },
+    {
+      "evidence": "4c4e5f5b87f35d00fdd169a268b7b4077e09c85f03ac3f5248bd2fbf00230d19",
+      "grade": "fine",
+      "kg": 20,
+      "origin": "recovery"
+    }
+  ],
+  "fully_accounted": true,
+  "grade_totals_kg": {
+    "coarse": 60,
+    "fine": 30,
+    "mid": 30
+  },
+  "inbound_kg": 120
+}
+[17] OK  POST /api/report
+
+--- 20kg 差额由合格回收凭单逐档解释 ---
+{
+  "components": [
+    {
+      "evidence": "4c4e5f5b87f35d00fdd169a268b7b4077e09c85f03ac3f5248bd2fbf00230d19",
+      "grade": "fine",
+      "kg": 20,
+      "origin": "recovery"
+    }
+  ],
+  "conflict": false,
+  "explained_kg": 20,
+  "gap_kg": 20,
+  "settled": true,
+  "unexplained_kg": 0
+}
+[18] OK  POST /api/evidence
+
+--- 库内合格粗砂额度（最多 20kg） ---
+{
+  "eligible_kg": 20,
+  "tickets": [
+    {
+      "digest": "a7829557d44b6bd4e188ee55430587f48a42d70c0ef525b6534d2700fba2ef53",
+      "edition": 1,
+      "grade": "coarse",
+      "gross_kg": 24,
+      "kg": 20,
+      "kind": "reserve",
+      "minute": 21,
+      "scale": "stock",
+      "status": "eligible",
+      "tare_kg": 4,
+      "ticket": "stock-20"
+    }
+  ]
+}
+
+==============================================================================
+A.4 S10 封袋并由施工班接收
+==============================================================================
+[19] OK  POST /api/recipe
+
+--- S10 配方校验 ---
+{
+  "bed": "S10",
+  "status": "ready",
+  "stock": {
+    "components": [
+      {
+        "evidence": "d6d4e04882a35a8042106c52685263c8f97205bf91e9d75660e9a4b5bd326a79",
+        "grade": "fine",
+        "kg": 10,
+        "origin": "screen"
+      },
+      {
+        "evidence": "5b3a23f4e89dd8156acf0fd277d632b0d940410f1b5739e02ac9ba718b9250cb",
+        "grade": "mid",
+        "kg": 30,
+        "origin": "screen"
+      },
+      {
+        "evidence": "cf4fa3e23211a690d57cd6072ec230064e3e41273b35636285993cd7a4249113",
+        "grade": "coarse",
+        "kg": 60,
+        "origin": "screen"
+      }
+    ],
+    "evidence": "c51822bbcc09627a8f0a7be40d9c7e26555ac2cdb159a09696d6dabfd0fdad8c",
+    "state": "closed",
+    "total_kg": 100
+  },
+  "work": {
+    "extra_coarse_max_kg": 20,
+    "fine_max_pct": 20,
+    "kg": 100,
+    "site": "court-east",
+    "work": "court-east"
+  }
+}
+[20] OK  POST /api/seal
+
+--- S10 袋签内容 ---
+{
+  "contents": [
+    {
+      "evidence": "d6d4e04882a35a8042106c52685263c8f97205bf91e9d75660e9a4b5bd326a79",
+      "grade": "fine",
+      "kg": 10,
+      "origin": "screen"
+    },
+    {
+      "evidence": "5b3a23f4e89dd8156acf0fd277d632b0d940410f1b5739e02ac9ba718b9250cb",
+      "grade": "mid",
+      "kg": 30,
+      "origin": "screen"
+    },
+    {
+      "evidence": "cf4fa3e23211a690d57cd6072ec230064e3e41273b35636285993cd7a4249113",
+      "grade": "coarse",
+      "kg": 60,
+      "origin": "screen"
+    }
+  ],
+  "evidence": "c51822bbcc09627a8f0a7be40d9c7e26555ac2cdb159a09696d6dabfd0fdad8c",
+  "raw_composition": null,
+  "request": {
+    "bag": "east-bag",
+    "bed": "S10",
+    "divert_recovery": false,
+    "work": "court-east"
+  },
+  "retained_in_yard": [],
+  "seal": "c275b7126fb56fddf9976add9e55dcec",
+  "site": "court-east",
+  "status": "sealed",
+  "total_kg": 100,
+  "yard": "grass-yard"
+}
+[21] OK  POST /api/receive
+
+--- 施工班签收 ---
+{
+  "contents": [
+    {
+      "evidence": "d6d4e04882a35a8042106c52685263c8f97205bf91e9d75660e9a4b5bd326a79",
+      "grade": "fine",
+      "kg": 10,
+      "origin": "screen"
+    },
+    {
+      "evidence": "5b3a23f4e89dd8156acf0fd277d632b0d940410f1b5739e02ac9ba718b9250cb",
+      "grade": "mid",
+      "kg": 30,
+      "origin": "screen"
+    },
+    {
+      "evidence": "cf4fa3e23211a690d57cd6072ec230064e3e41273b35636285993cd7a4249113",
+      "grade": "coarse",
+      "kg": 60,
+      "origin": "screen"
+    }
+  ],
+  "evidence": "c51822bbcc09627a8f0a7be40d9c7e26555ac2cdb159a09696d6dabfd0fdad8c",
+  "kg": 100,
+  "request": {
+    "bag": "east-bag",
+    "receipt": "crew-east",
+    "seal": "c275b7126fb56fddf9976add9e55dcec",
+    "site": "court-east",
+    "work": "court-east"
+  },
+  "status": "received"
+}
+[22] OK  POST /api/ledger
+
+--- 现场台账（只计实际接收） ---
+{
+  "awaiting": [],
+  "received": [
+    {
+      "bag": "east-bag",
+      "kg": 100,
+      "receipt": "crew-east",
+      "work": "court-east"
+    }
+  ],
+  "received_kg": 100,
+  "site": "court-east"
+}
+[23] OK  POST /api/ledger
+
+--- S10 物料去向（入袋 100 / 留库 0） ---
+{
+  "accounted_kg": 100,
+  "bagged": [
+    {
+      "bag": "east-bag",
+      "evidence": "cf4fa3e23211a690d57cd6072ec230064e3e41273b35636285993cd7a4249113",
+      "grade": "coarse",
+      "kg": 60,
+      "origin": "screen"
+    },
+    {
+      "bag": "east-bag",
+      "evidence": "d6d4e04882a35a8042106c52685263c8f97205bf91e9d75660e9a4b5bd326a79",
+      "grade": "fine",
+      "kg": 10,
+      "origin": "screen"
+    },
+    {
+      "bag": "east-bag",
+      "evidence": "5b3a23f4e89dd8156acf0fd277d632b0d940410f1b5739e02ac9ba718b9250cb",
+      "grade": "mid",
+      "kg": 30,
+      "origin": "screen"
+    }
+  ],
+  "bagged_kg": 100,
+  "bed": "S10",
+  "inbound_kg": 100,
+  "retained_in_yard": [],
+  "retained_kg": 0,
+  "screened_kg": 100,
+  "state": "closed"
+}
+
+==============================================================================
+A.5 同一工单不能再封第二袋（含 S12 直封尝试）
+==============================================================================
+[24] OK  POST /api/seal
+
+--- 同袋同条款重发（幂等，返回原签） ---
+{
+  "seal": "c275b7126fb56fddf9976add9e55dcec",
+  "status": "sealed"
+}
+[25] OK  POST /api/seal
+
+--- S12 未分流直封被拒（unreconciled） ---
+{
+  "bag": "east-bag",
+  "status": "packing_committed"
+}
+[26] OK  POST /api/seal
+
+--- court-east 工单已被 S10 占用，S12 分流封袋也被拒 ---
+{
+  "bag": "east-bag",
+  "status": "packing_committed"
+}
+
+==============================================================================
+PHASE B · 重启后用原请求重送（HTTP），再用错误袋签/工单接收
+==============================================================================
+[27] OK  POST /api/register
+[28] OK  POST /api/weigh
+[29] OK  POST /api/weigh
+[30] OK  POST /api/weigh
+[31] OK  POST /api/sample
+[32] OK  POST /api/sample
+[33] OK  POST /api/sample
+
+--- 重送不重复计量（delivery replay 标记） ---
+{
+  "gate_tickets": true,
+  "s12_screen": true
+}
+[34] OK  POST /api/seal
+
+--- 重启后重封印得同一 seal ---
+{
+  "seal": "c275b7126fb56fddf9976add9e55dcec",
+  "status": "sealed"
+}
+[35] OK  POST /api/receive
+
+--- 正确袋签重送接收（幂等，仍只有一次） ---
+{
+  "contents": [
+    {
+      "evidence": "d6d4e04882a35a8042106c52685263c8f97205bf91e9d75660e9a4b5bd326a79",
+      "grade": "fine",
+      "kg": 10,
+      "origin": "screen"
+    },
+    {
+      "evidence": "5b3a23f4e89dd8156acf0fd277d632b0d940410f1b5739e02ac9ba718b9250cb",
+      "grade": "mid",
+      "kg": 30,
+      "origin": "screen"
+    },
+    {
+      "evidence": "cf4fa3e23211a690d57cd6072ec230064e3e41273b35636285993cd7a4249113",
+      "grade": "coarse",
+      "kg": 60,
+      "origin": "screen"
+    }
+  ],
+  "evidence": "c51822bbcc09627a8f0a7be40d9c7e26555ac2cdb159a09696d6dabfd0fdad8c",
+  "kg": 100,
+  "request": {
+    "bag": "east-bag",
+    "receipt": "crew-east",
+    "seal": "c275b7126fb56fddf9976add9e55dcec",
+    "site": "court-east",
+    "work": "court-east"
+  },
+  "status": "received"
+}
+[36] OK  POST /api/receive
+
+--- 拒绝接收 · 错误 seal ---
+{
+  "bag": "east-bag",
+  "status": "outside_delivery"
+}
+[37] OK  POST /api/receive
+
+--- 拒绝接收 · 错误工单 ---
+{
+  "bag": "east-bag",
+  "status": "outside_delivery"
+}
+[38] OK  POST /api/receive
+
+--- 拒绝接收 · 错误场地 ---
+{
+  "bag": "east-bag",
+  "status": "outside_delivery"
+}
+[39] OK  POST /api/receive
+
+--- 拒绝接收 · 冒用新签收号 ---
+{
+  "receipt": "crew-east",
+  "status": "already_received"
+}
+[40] OK  POST /api/ledger
+
+--- 最终现场台账：接收总量仍为 100kg，仅一袋一次 ---
+{
+  "awaiting": [],
+  "received": [
+    {
+      "bag": "east-bag",
+      "kg": 100,
+      "receipt": "crew-east",
+      "work": "court-east"
+    }
+  ],
+  "received_kg": 100,
+  "site": "court-east"
+}
+
+==============================================================================
+PHASE C · 并行账册(CLI)：S12 合格回收分流封袋 vs 隔壁筛程缺证拒封
+==============================================================================
+[41] CLI register  -> True
+[42] CLI weigh     -> gate-tickets
+[43] CLI sample    -> hoppers
+[44] CLI weigh     -> reserve-coarse
+[45] CLI weigh     -> recovery-wrong-run
+[46] CLI report    -> ok
+
+--- 隔壁筛程凭单：20kg 无法解释 S12 差额 ---
+{
+  "components": [],
+  "conflict": false,
+  "explained_kg": 0,
+  "gap_kg": 20,
+  "settled": false,
+  "unexplained_kg": 20
+}
+[47] CLI seal      -> bed_unavailable
+
+--- 缺证时分流封袋被拒 ---
+{
+  "bed": "S12",
+  "reason": "unsettled_recovery",
+  "settlement": {
+    "components": [],
+    "conflict": false,
+    "explained_kg": 0,
+    "gap_kg": 20,
+    "settled": false,
+    "unexplained_kg": 20
+  },
+  "status": "bed_unavailable",
+  "work": "court-east"
+}
+[48] CLI weigh     -> recovery-voucher-corrected
+[49] CLI report    -> ok
+
+--- 有效回收单（第2版）后差额逐档结清 ---
+{
+  "components": [
+    {
+      "evidence": "5da13bde75176bc1da5e6626a3c3913f55031ce57e9000a2a2174b7c08e2ebc9",
+      "grade": "fine",
+      "kg": 20,
+      "origin": "recovery"
+    }
+  ],
+  "conflict": false,
+  "explained_kg": 20,
+  "gap_kg": 20,
+  "settled": true,
+  "unexplained_kg": 0
+}
+[50] CLI seal      -> sealed
+
+--- S12 分流袋签（入袋只含筛程 100kg，细料 10%） ---
+{
+  "contents": [
+    {
+      "evidence": "280c584ba34c3c4ad0c6cd188acb2577cf1e501624fba1de0e6bbd459adc4442",
+      "grade": "fine",
+      "kg": 10,
+      "origin": "screen"
+    },
+    {
+      "evidence": "5470f1fb29dca16af9e42cee5db3863aa66c67e87274440af596ffea8098a654",
+      "grade": "mid",
+      "kg": 30,
+      "origin": "screen"
+    },
+    {
+      "evidence": "cee7d6d5782e1fb37321dc9fbee5147fb705771fa6f2723c132fb55dc5ca4677",
+      "grade": "coarse",
+      "kg": 60,
+      "origin": "screen"
+    }
+  ],
+  "evidence": "db4b298afe01ed64205bc7ec0c3c74cdb161b8e9acb2b4e07f4c892d0c222ef9",
+  "raw_composition": {
+    "accounted_kg": 120,
+    "components": [
+      {
+        "evidence": "280c584ba34c3c4ad0c6cd188acb2577cf1e501624fba1de0e6bbd459adc4442",
+        "grade": "fine",
+        "kg": 10,
+        "origin": "screen"
+      },
+      {
+        "evidence": "5470f1fb29dca16af9e42cee5db3863aa66c67e87274440af596ffea8098a654",
+        "grade": "mid",
+        "kg": 30,
+        "origin": "screen"
+      },
+      {
+        "evidence": "cee7d6d5782e1fb37321dc9fbee5147fb705771fa6f2723c132fb55dc5ca4677",
+        "grade": "coarse",
+        "kg": 60,
+        "origin": "screen"
+      },
+      {
+        "evidence": "5da13bde75176bc1da5e6626a3c3913f55031ce57e9000a2a2174b7c08e2ebc9",
+        "grade": "fine",
+        "kg": 20,
+        "origin": "recovery"
+      }
+    ],
+    "fully_accounted": true,
+    "grade_totals_kg": {
+      "coarse": 60,
+      "fine": 30,
+      "mid": 30
+    },
+    "inbound_kg": 120
+  },
+  "request": {
+    "bag": "east-followup",
+    "bed": "S12",
+    "divert_recovery": true,
+    "work": "court-east-2"
+  },
+  "retained_in_yard": [
+    {
+      "evidence": "5da13bde75176bc1da5e6626a3c3913f55031ce57e9000a2a2174b7c08e2ebc9",
+      "grade": "fine",
+      "kg": 20,
+      "origin": "recovery"
+    }
+  ],
+  "seal": "93d7fb2097ae224e2a2c5b5d1afbdf10",
+  "site": "court-east",
+  "status": "sealed",
+  "total_kg": 100,
+  "yard": "grass-yard"
+}
+[51] CLI receive   -> received
+
+--- 施工班签收 S12 分流袋 ---
+{
+  "contents": [
+    {
+      "evidence": "280c584ba34c3c4ad0c6cd188acb2577cf1e501624fba1de0e6bbd459adc4442",
+      "grade": "fine",
+      "kg": 10,
+      "origin": "screen"
+    },
+    {
+      "evidence": "5470f1fb29dca16af9e42cee5db3863aa66c67e87274440af596ffea8098a654",
+      "grade": "mid",
+      "kg": 30,
+      "origin": "screen"
+    },
+    {
+      "evidence": "cee7d6d5782e1fb37321dc9fbee5147fb705771fa6f2723c132fb55dc5ca4677",
+      "grade": "coarse",
+      "kg": 60,
+      "origin": "screen"
+    }
+  ],
+  "evidence": "db4b298afe01ed64205bc7ec0c3c74cdb161b8e9acb2b4e07f4c892d0c222ef9",
+  "kg": 100,
+  "request": {
+    "bag": "east-followup",
+    "receipt": "crew-east-2",
+    "seal": "93d7fb2097ae224e2a2c5b5d1afbdf10",
+    "site": "court-east",
+    "work": "court-east-2"
+  },
+  "status": "received"
+}
+[52] CLI ledger    -> ok
+
+--- S12 去向：入袋 100kg（筛程）+ 留库 20kg 细料（回收来源） ---
+{
+  "accounted_kg": 120,
+  "bagged": [
+    {
+      "bag": "east-followup",
+      "evidence": "cee7d6d5782e1fb37321dc9fbee5147fb705771fa6f2723c132fb55dc5ca4677",
+      "grade": "coarse",
+      "kg": 60,
+      "origin": "screen"
+    },
+    {
+      "bag": "east-followup",
+      "evidence": "280c584ba34c3c4ad0c6cd188acb2577cf1e501624fba1de0e6bbd459adc4442",
+      "grade": "fine",
+      "kg": 10,
+      "origin": "screen"
+    },
+    {
+      "bag": "east-followup",
+      "evidence": "5470f1fb29dca16af9e42cee5db3863aa66c67e87274440af596ffea8098a654",
+      "grade": "mid",
+      "kg": 30,
+      "origin": "screen"
+    }
+  ],
+  "bagged_kg": 100,
+  "bed": "S12",
+  "inbound_kg": 120,
+  "retained_in_yard": [
+    {
+      "bag": "east-followup",
+      "evidence": "5da13bde75176bc1da5e6626a3c3913f55031ce57e9000a2a2174b7c08e2ebc9",
+      "grade": "fine",
+      "kg": 20,
+      "origin": "recovery"
+    }
+  ],
+  "retained_kg": 20,
+  "screened_kg": 100,
+  "state": "unreconciled"
+}
+[53] CLI ledger    -> ok
+
+--- 签收单复核 ---
+{
+  "bag": "east-followup",
+  "kg": 100,
+  "receipt": "crew-east-2",
+  "verified": true
+}
+[54] CLI receive   -> received
+
+--- CLI 重送同一签收（幂等） ---
+{
+  "contents": [
+    {
+      "evidence": "280c584ba34c3c4ad0c6cd188acb2577cf1e501624fba1de0e6bbd459adc4442",
+      "grade": "fine",
+      "kg": 10,
+      "origin": "screen"
+    },
+    {
+      "evidence": "5470f1fb29dca16af9e42cee5db3863aa66c67e87274440af596ffea8098a654",
+      "grade": "mid",
+      "kg": 30,
+      "origin": "screen"
+    },
+    {
+      "evidence": "cee7d6d5782e1fb37321dc9fbee5147fb705771fa6f2723c132fb55dc5ca4677",
+      "grade": "coarse",
+      "kg": 60,
+      "origin": "screen"
+    }
+  ],
+  "evidence": "db4b298afe01ed64205bc7ec0c3c74cdb161b8e9acb2b4e07f4c892d0c222ef9",
+  "kg": 100,
+  "request": {
+    "bag": "east-followup",
+    "receipt": "crew-east-2",
+    "seal": "93d7fb2097ae224e2a2c5b5d1afbdf10",
+    "site": "court-east",
+    "work": "court-east-2"
+  },
+  "status": "received"
+}
+
+==============================================================================
+PHASE D · 汇总
+==============================================================================
+
+--- 主账册 court-east 现场 ---
+{
+  "awaiting": [],
+  "received": [
+    {
+      "bag": "east-bag",
+      "kg": 100,
+      "receipt": "crew-east",
+      "work": "court-east"
+    }
+  ],
+  "received_kg": 100,
+  "site": "court-east"
+}
+
+场景执行完毕。

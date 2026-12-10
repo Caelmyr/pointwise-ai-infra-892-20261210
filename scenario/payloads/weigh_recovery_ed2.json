@@ -1,0 +1,8 @@
+{
+  "yard": "grass-yard",
+  "delivery": "recovery-voucher-corrected",
+  "rows": [
+    {"ticket": "recover-12", "kind": "recovery", "scale": "collector", "bed": "S12", "run": "r12",
+     "grade": "fine", "minute": 22, "edition": 2, "gross_kg": 25, "tare_kg": 5}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "yard": "grass-yard",
+  "delivery": "reserve-coarse",
+  "rows": [
+    {"ticket": "stock-20", "kind": "reserve", "scale": "stock",
+     "grade": "coarse", "minute": 21, "edition": 1, "gross_kg": 24, "tare_kg": 4}
+  ]
+}

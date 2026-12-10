@@ -58,6 +58,53 @@ def certified_components(report):
     return [Measure(row['grade'],row['kg'],'screen',row['evidence_digest']) for row in report.screen['grades']]
 
 
+def eligible_returns(report):
+    return [row for row in report.returns if row['status']=='eligible' and row['kg']]
+
+
+def recovery_settlement(report):
+    """Explain an inbound-vs-screen gap with independently weighed recovery vouchers.
+
+    The mass difference is never booked into a screen grade on its own. A gap is
+    settled only when eligible, run-matched recovery tickets cover it grade by
+    grade without exceeding the observed discrepancy.
+    """
+    gap = report.discrepancy
+    if gap is None or gap <= 0:
+        return {'settled':False,'gap_kg':gap,'explained_kg':0,'components':[],
+                'conflict':any(row['status']=='conflict' for row in report.returns),
+                'unexplained_kg':gap}
+    components = []
+    explained = 0
+    for row in eligible_returns(report):
+        remaining = gap-explained
+        if remaining <= 0:
+            break
+        kg = min(row['kg'],remaining)
+        components.append(Measure(row['grade'],kg,'recovery',row['digest']))
+        explained += kg
+    conflict = any(item['status']=='conflict' for item in report.returns)
+    return {'settled':not conflict and explained==gap,'gap_kg':gap,'explained_kg':explained,
+            'components':[item.export() for item in components],'conflict':conflict,
+            'unexplained_kg':gap-explained}
+
+
+def raw_composition(report):
+    """Whole-bed inbound composition: screened bins plus vouched recovered material."""
+    settlement = recovery_settlement(report)
+    parts = [Measure(row['grade'],row['kg'],'screen',row['evidence_digest'])
+             for row in report.screen['grades'] if row['status']=='screened']
+    parts.extend(Measure(item['grade'],item['kg'],'recovery',item['evidence'])
+                 for item in settlement['components'])
+    totals = {name:0 for name in GRADES}
+    for item in parts:
+        totals[item.grade] += item.kg
+    inbound = report.inbound.get('kg')
+    return {'inbound_kg':inbound,'components':[item.export() for item in parts],
+            'grade_totals_kg':totals,'accounted_kg':sum(totals.values()),
+            'fully_accounted':inbound is not None and sum(totals.values())==inbound}
+
+
 def closed_profile(report):
     components = [entry.export() for entry in certified_components(report)]
     total = sum(row['kg'] for row in components)

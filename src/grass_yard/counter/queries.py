@@ -1,6 +1,7 @@
 from ..bagging import service as bagging
 from ..reconciliation.service import (audited, compare_discrepancy, context_evidence, contrast, inspect,
-                                      meter_audit, range_completeness, ready_members, retained_evidence, verified_coverage, weigh_skew)
+                                      meter_audit, range_completeness, raw_composition, ready_members,
+                                      retained_evidence, recovery_settlement, verified_coverage, weigh_skew)
 from ..screens.service import (histogram, percentile_at, precise_scale_contribution, screen, screen_changes,
                                screen_snapshot, series_by_grade, small_large_ratio, source_timeline)
 from ..weigh.service import conflicting_editions, load_cycles, readings_by_scale, reserve_book, ticket_history, weigh_window
@@ -93,6 +94,10 @@ def report(db, yard, body):
         return range_completeness(inspect(yard,bed,weights,samples))
     if body.get('fingerprints') is True:
         return retained_evidence(inspect(yard,bed,weights,samples))
+    if body.get('raw') is True:
+        return raw_composition(inspect(yard,bed,weights,samples))
+    if body.get('settlement') is True:
+        return recovery_settlement(inspect(yard,bed,weights,samples))
     if body.get('checks') is True:
         resolved = inspect(yard,bed,weights,samples)
         return {'trust':ready_members(resolved),'skew':weigh_skew(resolved),'audit':meter_audit(resolved)}
@@ -111,6 +116,8 @@ def ledger(db, yard, body):
     if 'receipt' in body:
         return {'receipt':bagging.receipt(db,yard.name,label(body['receipt']))}
     if 'bed' in body:
+        if body.get('stock') is True:
+            return bagging.stock_summary(db,yard,label(body['bed']))
         return bagging.inventory(db,yard,label(body['bed']))
     if 'bag' in body:
         return {'bag':bagging.lookup(db,yard.name,label(body['bag']))}
